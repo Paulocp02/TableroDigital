@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import type { Document } from "@/types";
 import { getCategoryConfig } from "@/types";
+import ExcelPreview from "@/components/ExcelPreview";
 
 interface PreviewModalProps {
   document: Document | null;
@@ -19,7 +20,6 @@ export default function PreviewModal({ document, onClose }: PreviewModalProps) {
 
     if (!document) return;
 
-    // Close on Escape key
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
@@ -30,10 +30,7 @@ export default function PreviewModal({ document, onClose }: PreviewModalProps) {
   if (!document) return null;
 
   const category = getCategoryConfig(document.category);
-
-  const handleIframeLoad = () => {
-    setIframeLoaded(true);
-  };
+  const isExcel = document.type === "xlsx";
 
   return (
     <div
@@ -44,9 +41,9 @@ export default function PreviewModal({ document, onClose }: PreviewModalProps) {
       }}
     >
       <div className="modal-content bg-white rounded-2xl overflow-hidden flex flex-col w-full max-w-6xl h-[90vh] shadow-2xl">
-        {/* Modal Header */}
+        {/* ── Header ──────────────────────────────────────────────────────── */}
         <div
-          className="flex items-center gap-3 px-5 py-4 border-b"
+          className="flex items-center gap-3 px-5 py-4 border-b flex-shrink-0"
           style={{ borderColor: `${category.color}30` }}
         >
           <span className="text-2xl flex-shrink-0">{category.icon}</span>
@@ -62,13 +59,12 @@ export default function PreviewModal({ document, onClose }: PreviewModalProps) {
             </h2>
           </div>
 
-          {/* Actions */}
           <div className="flex items-center gap-2 flex-shrink-0">
             <span
               className={`hidden sm:inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold ${
-                document.type === "pdf"
-                  ? "bg-red-50 text-red-600 border border-red-200"
-                  : "bg-green-50 text-green-600 border border-green-200"
+                isExcel
+                  ? "bg-green-50 text-green-600 border border-green-200"
+                  : "bg-red-50 text-red-600 border border-red-200"
               }`}
             >
               {document.type.toUpperCase()}
@@ -118,78 +114,90 @@ export default function PreviewModal({ document, onClose }: PreviewModalProps) {
           </div>
         </div>
 
-        {/* Iframe Container */}
-        <div className="flex-1 relative bg-gray-50">
-          {/* Loading Spinner */}
-          {!iframeLoaded && !iframeError && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 z-10">
-              <div className="relative">
-                <div
-                  className="w-12 h-12 rounded-full border-4 border-t-transparent animate-spin"
-                  style={{ borderColor: `${category.color}40`, borderTopColor: category.color }}
-                />
-              </div>
-              <p className="text-sm text-gray-500 font-medium">
-                Cargando documento…
-              </p>
-            </div>
-          )}
-
-          {/* Error State */}
-          {iframeError && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 z-10 p-8 text-center">
-              <div className="w-16 h-16 rounded-2xl bg-red-50 flex items-center justify-center">
-                <svg
-                  className="w-8 h-8 text-red-400"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+        {/* ── Contenido ────────────────────────────────────────────────────── */}
+        <div className="flex-1 relative overflow-hidden">
+          {isExcel ? (
+            /* Excel: SheetJS renderiza la tabla directamente */
+            <ExcelPreview
+              previewUrl={document.preview_url}
+              documentName={document.name}
+            />
+          ) : (
+            /* PDF: iframe con Google Drive viewer */
+            <div className="relative w-full h-full bg-gray-50">
+              {/* Spinner mientras carga */}
+              {!iframeLoaded && !iframeError && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 z-10">
+                  <div
+                    className="w-12 h-12 rounded-full border-4 border-t-transparent animate-spin"
+                    style={{
+                      borderColor: `${category.color}40`,
+                      borderTopColor: category.color,
+                    }}
                   />
-                </svg>
-              </div>
-              <div>
-                <p className="font-semibold text-gray-900 mb-1">
-                  No se pudo cargar el documento
-                </p>
-                <p className="text-sm text-gray-500 mb-4">
-                  Asegúrate de que el documento está compartido como
-                  &quot;Cualquier persona con el link puede ver&quot;
-                </p>
-                <a
-                  href={document.download_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn-primary text-sm"
-                >
-                  Abrir en Google Drive
-                </a>
-              </div>
+                  <p className="text-sm text-gray-500 font-medium">
+                    Cargando documento…
+                  </p>
+                </div>
+              )}
+
+              {/* Error de iframe */}
+              {iframeError && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 z-10 p-8 text-center">
+                  <div className="w-16 h-16 rounded-2xl bg-red-50 flex items-center justify-center">
+                    <svg
+                      className="w-8 h-8 text-red-400"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+                      />
+                    </svg>
+                  </div>
+                  <div>
+                    <p className="font-semibold text-gray-900 mb-1">
+                      No se pudo cargar el documento
+                    </p>
+                    <p className="text-sm text-gray-500 mb-4">
+                      Asegúrate de que el documento está compartido como
+                      &quot;Cualquier persona con el link puede ver&quot;
+                    </p>
+                    <a
+                      href={document.download_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn-primary text-sm"
+                    >
+                      Abrir en Google Drive
+                    </a>
+                  </div>
+                </div>
+              )}
+
+              <iframe
+                key={document.id}
+                src={document.preview_url}
+                className={`w-full h-full border-0 transition-opacity duration-300 ${
+                  iframeLoaded ? "opacity-100" : "opacity-0"
+                }`}
+                onLoad={() => setIframeLoaded(true)}
+                onError={() => {
+                  setIframeError(true);
+                  setIframeLoaded(true);
+                }}
+                title={document.name}
+                sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+              />
             </div>
           )}
-
-          <iframe
-            key={document.id}
-            src={document.preview_url}
-            className={`w-full h-full border-0 transition-opacity duration-300 ${
-              iframeLoaded ? "opacity-100" : "opacity-0"
-            }`}
-            onLoad={handleIframeLoad}
-            onError={() => {
-              setIframeError(true);
-              setIframeLoaded(true);
-            }}
-            title={document.name}
-            sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
-          />
         </div>
 
-        {/* Accent bar at bottom */}
+        {/* ── Barra de acento inferior ─────────────────────────────────────── */}
         <div
           className="h-1 flex-shrink-0"
           style={{ backgroundColor: category.color }}

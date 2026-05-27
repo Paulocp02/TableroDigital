@@ -18,11 +18,16 @@ export function extractDriveId(url: string): string | null {
 }
 
 /**
- * Builds the preview URL for a Google Drive file
+ * Builds the preview URL for a Google Drive file.
+ * - PDF  → Google Drive native viewer
+ * - XLSX → Microsoft Office Online viewer (works with any .xlsx uploaded to Drive)
  */
 export function buildPreviewUrl(driveUrl: string, type: FileType): string {
   const id = extractDriveId(driveUrl);
   if (!id) return driveUrl;
+  if (type === "xlsx") {
+    return `https://view.officeapps.live.com/op/embed.aspx?src=https://drive.google.com/uc?export=download%26id=${id}`;
+  }
   return `https://drive.google.com/file/d/${id}/preview`;
 }
 
