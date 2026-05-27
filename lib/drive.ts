@@ -23,9 +23,6 @@ export function extractDriveId(url: string): string | null {
 export function buildPreviewUrl(driveUrl: string, type: FileType): string {
   const id = extractDriveId(driveUrl);
   if (!id) return driveUrl;
-  if (type === "xlsx") {
-    return `https://docs.google.com/spreadsheets/d/${id}/preview`;
-  }
   return `https://drive.google.com/file/d/${id}/preview`;
 }
 
